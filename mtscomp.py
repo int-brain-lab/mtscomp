@@ -801,8 +801,17 @@ class Reader:
         fallback = np.zeros((0, self.n_channels), dtype=self.dtype)
         if isinstance(item, slice):
             # Slice indexing.
-            i0 = self._validate_index(item.start, 0)
-            i1 = self._validate_index(item.stop, self.n_samples)
+            step = item.step
+            if step is not None and step < 0:
+                # Negative step: read the samples between the last and the first selected
+                # ones in increasing order, they are reversed below.
+                indices = range(*item.indices(self.n_samples))
+                if not indices:
+                    return fallback
+                i0, i1 = indices[-1], indices[0] + 1
+            else:
+                i0 = self._validate_index(item.start, 0)
+                i1 = self._validate_index(item.stop, self.n_samples)
             if i1 <= i0:
                 return fallback
             assert i0 < i1
@@ -829,9 +838,13 @@ class Reader:
             a = i0 - self.chunk_bounds[first_chunk]
             b = i1 - self.chunk_bounds[first_chunk]
             assert 0 <= a <= b <= arr.shape[0]
-            out = arr[a:b:item.step, :]
+            if step is not None and step < 0:
+                out = arr[a:b, :][::step]
+                assert out.shape[0] == len(indices)
+                return out
+            out = arr[a:b:step, :]
             # Ensure the shape of the output is the expected shape from the slice length.
-            assert out.shape[0] == len(range(i0, i1, item.step or 1))
+            assert out.shape[0] == len(range(i0, i1, step or 1))
             return out
         elif isinstance(item, tuple):
             # Multidimensional indexing.

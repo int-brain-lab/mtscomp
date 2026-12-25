@@ -255,6 +255,13 @@ def test_reader_indexing_1(path, arr):
         slice(start, stop, step) for start, stop, step in product(
             (None, 0, 1, -1), (None, 0, 1, -1), (None, 2, 3, N // 2, N))]
 
+    # Slices with a negative step, within a chunk and across chunks.
+    items.extend([
+        slice(start, stop, step) for start, stop, step in product(
+            (None, 0, 10, N // 2, N - 1, -1, -10, 2 * N),
+            (None, 0, 5, N // 3, -1, -N // 2, -2 * N),
+            (-1, -2, -7, -N // 2, -2 * N))])
+
     # Other slices with random numbers.
     X = np.random.randint(low=-100, high=2 * N, size=(100, 3))
     items.extend([slice(start, stop, step) for start, stop, step in X])
@@ -296,7 +303,7 @@ def test_reader_indexing_1(path, arr):
 
     # For every item, check the decompression.
     for s in items:
-        if isinstance(s, slice) and s.step is not None and s.step <= 0:
+        if isinstance(s, slice) and s.step is not None and s.step == 0:
             continue
         # If the indexing fails, ensures the same indexing fails on the Reader.
         try:
